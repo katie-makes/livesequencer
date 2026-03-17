@@ -47,7 +47,7 @@ export function AuthModal({ mode, onClose, onSwitchMode, message }: AuthModalPro
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose} onKeyDown={(e) => e.key === 'Escape' && onClose()} role="dialog" aria-modal="true" tabIndex={-1}>
       <div
         className="bg-[#27272a] rounded-[12px] p-[32px] w-[400px] border border-[#3f3f47]"
         onClick={(e) => e.stopPropagation()}

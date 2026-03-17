@@ -1,15 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="BeatMaker – Create and save beats online. Build drum patterns, set tempo, and store your creations with a free account." />
+  <meta name="theme-color" content="#8200db" />
+  <title>BeatMaker – Create and Save Beats Online</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥁</text></svg>" />
 
-  <!DOCTYPE html>
-  <html lang="en">
-    <head>
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>Enhance Beat Maker Functionality</title>
-    </head>
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="BeatMaker – Create and Save Beats Online" />
+  <meta property="og:description" content="Create and save beats online. Build drum patterns, set tempo, and store your creations with a free account." />
+  <meta property="og:url" content="%VITE_APP_URL%" />
+  <meta property="og:image" content="%VITE_APP_URL%/og-image.png" />
 
-    <body>
-      <div id="root"></div>
-      <script type="module" src="/src/main.tsx"></script>
-    </body>
-  </html>
-  
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="BeatMaker – Create and Save Beats Online" />
+  <meta name="twitter:description" content="Create and save beats online. Build drum patterns, set tempo, and store your creations with a free account." />
+  <meta name="twitter:image" content="%VITE_APP_URL%/og-image.png" />
+
+  <!-- Canonical URL -->
+  <link rel="canonical" href="%VITE_APP_URL%" />
+
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "BeatMaker",
+    "description": "Create and save beats online. Build drum patterns, set tempo, and store your creations with a free account.",
+    "url": "%VITE_APP_URL%"
+  }
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

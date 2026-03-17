@@ -10,28 +10,34 @@ Run `npm run dev` to start the development server.
 
 ## Save Beats with Supabase
 
-To enable Save Beats with your Supabase backend:
+Four steps to connect Save Beats to your Supabase backend:
 
-### 1. Run the migration
+### 1. Create a new Supabase project
 
-In your [Supabase Dashboard](https://supabase.com/dashboard):
+Go to [supabase.com](https://supabase.com) → **New Project** → name it, set a password, create.
 
-1. Select your project
-2. Go to **SQL Editor**
-3. Copy the contents of `supabase/migrations/20250303000000_create_beats_table.sql` and run it
+### 2. Create the beats table
 
-### 2. Configure credentials
+In your project: **SQL Editor** → **New query** → paste contents of `supabase/migrations/20250303000000_create_beats_table.sql` → **Run**.
 
-Copy `.env.example` to `.env` and add your Supabase values from **Project Settings > API**:
+### 3. Add credentials to `.env`
 
-```
-VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
-VITE_SUPABASE_ANON_KEY=your_anon_key_here
-```
+Copy `.env.example` to `.env`. In Supabase: **Project Settings** → **API** → copy **Project URL** and **anon public** key (not service_role). Paste into `.env`.
 
-If `.env` is not set, the app falls back to the default project in `utils/supabase/info.tsx`.
+### 4. Turn off email confirmation
 
-### 3. Disable email confirmation (for local dev)
+**Authentication** → **Providers** → **Email** → turn off **Confirm email** → **Save**.
 
-In Supabase: **Authentication > Providers > Email** → turn off **Confirm email** so new users can sign in immediately after sign-up.
+Then restart the dev server (`npm run dev`) and try Sign Up → Save Beat → Open Beat.
+
+## Deployment
+
+When deploying to Vercel, Netlify, or another platform:
+
+1. **Set environment variables** in your hosting dashboard:
+   - `VITE_SUPABASE_URL` – your Supabase project URL
+   - `VITE_SUPABASE_ANON_KEY` – your Supabase anon public key (not service_role)
+   - `VITE_APP_URL` – your production URL (e.g. `https://your-app.com`) for SEO and CORS
+
+2. **Never commit** `.env` or `.env.local` – they are gitignored. Use the platform’s env var UI instead.
   

@@ -2,18 +2,28 @@ import { Hono } from "npm:hono";
 import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
 import * as kv from "./kv_store.tsx";
-import { createClient } from "npm:@supabase/supabase-js";
 
 const app = new Hono();
+
+// Allowed origins for CORS (set APP_URL in Supabase Edge Function secrets for production)
+const appUrl = Deno.env.get("APP_URL")?.replace(/\/$/, "");
+const isDev = Deno.env.get("APP_ENV") === "development" || !appUrl;
+const allowedOrigins = appUrl
+  ? [
+      appUrl,
+      appUrl.replace(/^(https?:\/\/)([^/]+)/, (_, p, h) => `${p}www.${h}`),
+      ...(isDev ? ["http://localhost:5173", "http://localhost:3000"] : []),
+    ]
+  : ["http://localhost:5173", "http://localhost:3000"];
 
 // Enable logger
 app.use('*', logger(console.log));
 
-// Enable CORS for all routes and methods
+// CORS restricted to app domain(s) in production
 app.use(
   "/*",
   cors({
-    origin: "*",
+    origin: allowedOrigins,
     allowHeaders: ["Content-Type", "Authorization"],
     allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     exposeHeaders: ["Content-Length"],
@@ -24,41 +34,6 @@ app.use(
 // Health check endpoint
 app.get("/make-server-3f610d8b/health", (c) => {
   return c.json({ status: "ok" });
-});
-
-// Sign up endpoint
-app.post("/make-server-3f610d8b/signup", async (c) => {
-  try {
-    const { email, password, name } = await c.req.json();
-
-    if (!email || !password) {
-      return c.json({ error: "Email and password are required for signup" }, 400);
-    }
-
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    );
-
-    const { data, error } = await supabase.auth.admin.createUser({
-      email,
-      password,
-      user_metadata: { name: name || '' },
-      // Automatically confirm the user's email since an email server hasn't been configured.
-      email_confirm: true,
-    });
-
-    if (error) {
-      console.log(`Signup error for ${email}: ${error.message}`);
-      return c.json({ error: `Signup failed: ${error.message}` }, 400);
-    }
-
-    console.log(`User signed up successfully: ${data.user?.id}`);
-    return c.json({ user: { id: data.user?.id, email: data.user?.email } });
-  } catch (err) {
-    console.log(`Unexpected signup error: ${err}`);
-    return c.json({ error: `Unexpected signup error: ${err}` }, 500);
-  }
 });
 
 Deno.serve(app.fetch);

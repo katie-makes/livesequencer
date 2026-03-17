@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import svgPaths from '../imports/svg-io5bkn6imj';
 import {
   INSTRUMENTS,
@@ -14,13 +14,16 @@ import { AuthModal } from './components/auth-modal';
 import { supabase } from './components/supabase-client';
 
 function Navbar({ onSignUp, onLogIn }: { onSignUp: () => void; onLogIn: () => void }) {
-  const { user, signOut } = useAuth();
+  const { user, signOut, loading } = useAuth();
   return (
     <div className="bg-[#18181b] relative shrink-0 w-full">
       <div className="flex flex-row items-center justify-end overflow-clip rounded-[inherit] size-full">
-        <div className="content-stretch flex items-center justify-end px-[40px] py-[24px] relative w-full">
+        <div className="content-stretch flex items-center justify-between px-[40px] py-[24px] relative w-full">
+          <a href="/privacy.html" className="text-[#9f9fa9] hover:text-[#f1f5f9] font-['Inter:Medium',sans-serif] text-[14px] transition-colors shrink-0" target="_blank" rel="noopener noreferrer">Privacy</a>
           <div className="content-stretch flex gap-[8px] items-center justify-end relative shrink-0">
-            {user ? (
+            {loading ? (
+              <p className="font-['Inter:Medium',sans-serif] font-medium leading-[normal] relative shrink-0 text-[#9f9fa9] text-[14px]">Loading...</p>
+            ) : user ? (
               <>
                 <p className="font-['Inter:Medium',sans-serif] font-medium leading-[normal] relative shrink-0 text-[#9f9fa9] text-[14px] mr-[8px]">
                   {user.user_metadata?.name || user.email}
@@ -63,12 +66,13 @@ function Navbar({ onSignUp, onLogIn }: { onSignUp: () => void; onLogIn: () => vo
 interface GridCellProps {
   active: boolean;
   isCurrentStep: boolean;
-  onClick: () => void;
-  stepIndex: number;
+  onToggleStep: (instrument: InstrumentName, step: number) => void;
+  instrument: InstrumentName;
+  step: number;
 }
 
-function GridCell({ active, isCurrentStep, onClick, stepIndex }: GridCellProps) {
-  const baseColor = stepIndex % 2 === 0 ? '#3f3f47' : '#18181b';
+const GridCell = React.memo(function GridCell({ active, isCurrentStep, onToggleStep, instrument, step }: GridCellProps) {
+  const baseColor = step % 2 === 0 ? '#3f3f47' : '#18181b';
   const activeColor = '#8200db';
   const currentStepHighlight = isCurrentStep ? 'ring-2 ring-[#ad46ff] ring-offset-1 ring-offset-[#18181b]' : '';
 
@@ -76,7 +80,7 @@ function GridCell({ active, isCurrentStep, onClick, stepIndex }: GridCellProps) 
     <div
       className={`relative rounded-[8px] shrink-0 size-[40px] cursor-pointer transition-all duration-75 select-none ${currentStepHighlight} ${active ? 'scale-95' : 'hover:opacity-80'}`}
       style={{ backgroundColor: active ? activeColor : baseColor }}
-      onClick={onClick}
+      onClick={() => onToggleStep(instrument, step)}
     >
       <div
         aria-hidden="true"
@@ -85,7 +89,7 @@ function GridCell({ active, isCurrentStep, onClick, stepIndex }: GridCellProps) 
       />
     </div>
   );
-}
+});
 
 interface BeatMakerProps {
   pattern: Pattern;
@@ -215,7 +219,7 @@ function PlaybackTools({
   );
 }
 
-function BeatGrid({ pattern, setPattern, currentStep, isPlaying }: {
+const BeatGrid = React.memo(function BeatGrid({ pattern, setPattern, currentStep, isPlaying }: {
   pattern: Pattern;
   setPattern: React.Dispatch<React.SetStateAction<Pattern>>;
   currentStep: number;
@@ -283,8 +287,9 @@ function BeatGrid({ pattern, setPattern, currentStep, isPlaying }: {
                       key={step}
                       active={pattern[inst][step]}
                       isCurrentStep={isPlaying && currentStep === step}
-                      onClick={() => toggleStep(inst, step)}
-                      stepIndex={step}
+                      onToggleStep={toggleStep}
+                      instrument={inst}
+                      step={step}
                     />
                   ))}
                 </div>
@@ -296,15 +301,51 @@ function BeatGrid({ pattern, setPattern, currentStep, isPlaying }: {
       <div aria-hidden="true" className="absolute border-[#3f3f47] border-b-2 border-l-2 border-r-2 border-solid inset-0 pointer-events-none" />
     </div>
   );
-}
+});
+
+const MAX_BEAT_NAME_LENGTH = 100;
 
 // Save/Load modal
-function SaveModal({ onClose, onSave }: { onClose: () => void; onSave: (name: string) => void }) {
+function SaveModal({ onClose, onSave }: { onClose: () => void; onSave: (name: string) => Promise<{ error?: string }> }) {
   const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const handleSubmit = async () => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError('Please enter a beat name.');
+      return;
+    }
+    if (trimmed.length > MAX_BEAT_NAME_LENGTH) {
+      setError(`Beat name must be ${MAX_BEAT_NAME_LENGTH} characters or less.`);
+      return;
+    }
+    setError('');
+    setSubmitting(true);
+    const result = await onSave(trimmed);
+    setSubmitting(false);
+    if (result?.error) {
+      setError(result.error);
+    } else {
+      setSaved(true);
+      setTimeout(() => onClose(), 800);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') onClose();
+  };
+
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose} onKeyDown={handleKeyDown} role="dialog" aria-modal="true" tabIndex={-1}>
       <div className="bg-[#27272a] rounded-[12px] p-[24px] min-w-[320px] border border-[#3f3f47]" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-[#f1f5f9] text-[20px] font-['Inter:Medium',sans-serif] font-medium mb-[16px]">Save Beat</h2>
+        {saved ? (
+          <p className="text-[#22c55e] font-['Inter:Medium',sans-serif] text-[16px] py-[24px] text-center">Saved!</p>
+        ) : (
+        <>
         <input
           type="text"
           placeholder="Beat name..."
@@ -312,15 +353,19 @@ function SaveModal({ onClose, onSave }: { onClose: () => void; onSave: (name: st
           onChange={(e) => setName(e.target.value)}
           className="w-full bg-[#18181b] border border-[#3f3f47] rounded-[8px] px-[12px] py-[8px] text-[#f1f5f9] font-['Inter:Medium',sans-serif] text-[16px] outline-none focus:border-[#8200db] mb-[16px]"
           autoFocus
-          onKeyDown={(e) => e.key === 'Enter' && name.trim() && onSave(name.trim())}
+          onKeyDown={(e) => e.key === 'Enter' && name.trim() && !submitting && handleSubmit()}
         />
+        {error && <p className="text-[#dc2626] font-['Inter:Medium',sans-serif] text-[14px] mb-[16px]">{error}</p>}
         <div className="flex gap-[8px] justify-end">
           <button onClick={onClose} className="px-[16px] py-[8px] text-[#9f9fa9] hover:text-[#f1f5f9] transition-colors cursor-pointer font-['Geist:Medium',sans-serif] font-medium text-[14px]">Cancel</button>
           <button
-            onClick={() => name.trim() && onSave(name.trim())}
-            className="bg-[#8200db] px-[16px] py-[8px] rounded-[8px] text-[#f8fafc] hover:bg-[#9a1aef] transition-colors cursor-pointer font-['Geist:Medium',sans-serif] font-medium text-[14px] border border-[#ad46ff]"
-          >Save</button>
+            onClick={handleSubmit}
+            disabled={!name.trim() || submitting}
+            className="bg-[#8200db] px-[16px] py-[8px] rounded-[8px] text-[#f8fafc] hover:bg-[#9a1aef] transition-colors cursor-pointer font-['Geist:Medium',sans-serif] font-medium text-[14px] border border-[#ad46ff] disabled:opacity-50 disabled:cursor-not-allowed"
+          >{submitting ? 'Saving...' : 'Save'}</button>
         </div>
+        </>
+        )}
       </div>
     </div>
   );
@@ -337,6 +382,14 @@ function OpenModal({ onClose, onLoad }: { onClose: () => void; onLoad: (beat: Sa
   const [beats, setBeats] = useState<SavedBeat[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [beatToDelete, setBeatToDelete] = useState<SavedBeat | null>(null);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      if (beatToDelete) setBeatToDelete(null);
+      else onClose();
+    }
+  };
 
   const fetchBeats = useCallback(async () => {
     setLoading(true);
@@ -358,22 +411,36 @@ function OpenModal({ onClose, onLoad }: { onClose: () => void; onLoad: (beat: Sa
     fetchBeats();
   }, [fetchBeats]);
 
-  const deleteBeat = useCallback(async (beat: SavedBeat) => {
+  const confirmDelete = useCallback(async (beat: SavedBeat) => {
     if (!beat.id) return;
     await supabase.from('beats').delete().eq('id', beat.id);
     setBeats((prev) => prev.filter((b) => b.id !== beat.id));
+    setBeatToDelete(null);
   }, []);
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={() => beatToDelete ? setBeatToDelete(null) : onClose()} onKeyDown={handleKeyDown} role="dialog" aria-modal="true" tabIndex={-1}>
       <div className="bg-[#27272a] rounded-[12px] p-[24px] min-w-[360px] max-h-[70vh] border border-[#3f3f47] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-[#f1f5f9] text-[20px] font-['Inter:Medium',sans-serif] font-medium mb-[16px]">Open Beat</h2>
         {loading ? (
           <p className="text-[#9f9fa9] font-['Inter:Medium',sans-serif] text-[14px] py-[16px] text-center">Loading...</p>
         ) : error ? (
-          <p className="text-[#dc2626] font-['Inter:Medium',sans-serif] text-[14px] py-[16px] text-center">{error}</p>
+          <div className="py-[16px] text-center">
+            <p className="text-[#dc2626] font-['Inter:Medium',sans-serif] text-[14px] mb-[12px]">{error}</p>
+            <button onClick={fetchBeats} className="text-[#ad46ff] hover:text-[#c77dff] font-['Geist:Medium',sans-serif] font-medium text-[14px] cursor-pointer">Retry</button>
+          </div>
         ) : beats.length === 0 ? (
           <p className="text-[#9f9fa9] font-['Inter:Medium',sans-serif] text-[14px] py-[16px] text-center">No saved beats yet</p>
+        ) : beatToDelete ? (
+          <div className="py-[16px]">
+            <p className="text-[#f1f5f9] font-['Inter:Medium',sans-serif] text-[14px] mb-[16px] text-center">
+              Delete &quot;{beatToDelete.name}&quot;?
+            </p>
+            <div className="flex gap-[8px] justify-center">
+              <button onClick={() => setBeatToDelete(null)} className="px-[16px] py-[8px] text-[#9f9fa9] hover:text-[#f1f5f9] transition-colors cursor-pointer font-['Geist:Medium',sans-serif] font-medium text-[14px]">Cancel</button>
+              <button onClick={() => confirmDelete(beatToDelete)} className="px-[16px] py-[8px] bg-[#dc2626] rounded-[8px] text-[#f8fafc] hover:bg-[#ef4444] transition-colors cursor-pointer font-['Geist:Medium',sans-serif] font-medium text-[14px]">Delete</button>
+            </div>
+          </div>
         ) : (
           <div className="flex flex-col gap-[8px] overflow-y-auto max-h-[400px]">
             {beats.map((beat) => (
@@ -386,7 +453,7 @@ function OpenModal({ onClose, onLoad }: { onClose: () => void; onLoad: (beat: Sa
                   <span className="text-[#9f9fa9] text-[12px] ml-[8px]">{beat.tempo} BPM</span>
                 </button>
                 <button
-                  onClick={(e) => { e.stopPropagation(); deleteBeat(beat); }}
+                  onClick={(e) => { e.stopPropagation(); setBeatToDelete(beat); }}
                   className="text-[#9f9fa9] hover:text-[#dc2626] transition-colors cursor-pointer ml-[8px] text-[14px]"
                 >
                   ✕
@@ -431,6 +498,20 @@ function AppContent() {
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
 
+  // Keyboard shortcuts: Space = play/stop, Escape = close modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === ' ') {
+        const target = e.target as HTMLElement;
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+        e.preventDefault();
+        setIsPlaying((p) => !p);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   // Sequencer loop using Web Audio scheduling
   useEffect(() => {
     if (!isPlaying) {
@@ -468,18 +549,15 @@ function AppContent() {
   }, [isPlaying]);
 
   const handleSave = async (name: string) => {
-    if (!user) return;
+    if (!user) return { error: 'Please log in to save beats.' };
     const { error } = await supabase.from('beats').insert({
       user_id: user.id,
       name,
       pattern,
       tempo,
     });
-    if (error) {
-      console.error('Save beat error:', error);
-      return;
-    }
-    setShowSaveModal(false);
+    if (error) return { error: error.message };
+    return {};
   };
 
   const handleLoad = (beat: SavedBeat) => {
