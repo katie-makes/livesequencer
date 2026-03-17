@@ -40,4 +40,4 @@ When deploying to Vercel, Netlify, or another platform:
    - `VITE_APP_URL` – your production URL (e.g. `https://your-app.com`) for SEO and CORS
 
 2. **Never commit** `.env` or `.env.local` – they are gitignored. Use the platform’s env var UI instead.
-  
+  # BeatSequencer-Live-17
